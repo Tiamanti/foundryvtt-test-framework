@@ -1,6 +1,6 @@
 {
   "name": "foundryvtt-test-framework",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "End-to-end test framework for Foundry VTT modules and systems (headless on a simulated DOM, or Playwright-based).",
   "keywords": [
     "foundryvtt",
