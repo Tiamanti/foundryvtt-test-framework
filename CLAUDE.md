@@ -10,7 +10,7 @@ Public entry points:
 - `foundryvtt-test-framework` → `FoundryTestFramework` class (`src/framework.mjs`)
 - `foundryvtt-test-framework/headless` → `HeadlessFoundry`, `startHeadlessServer` (`src/headless/`)
 - `foundryvtt-test-framework/world` → `defineWorld`, `prepareWorld` (`src/world/`)
-- `foundryvtt-test-framework/wfrp4e` → actor helpers for world definitions
+- `foundryvtt-test-framework/wfrp4e`, `foundryvtt-test-framework/impmal` → actor helpers for world definitions
 - `foundryvtt-test-framework/setup` → `runSetup(config)` (`src/setup.mjs`)
 
 ## Never publish Foundry
@@ -40,7 +40,7 @@ Test helpers shared by both modes. They only use `page.evaluate`, `page.waitForS
 - `install.mjs` — cached, version-checked downloads and local module builds.
 - `prepare.mjs` — orchestrates everything; rebuilds the world when the hash of its definition changes. Bump `BUILDER_VERSION` when a builder change must invalidate existing worlds.
 - `populate-process.mjs` — child process that fills the empty world through the headless client. Dialogs opened by a system have nobody to answer them, so pass the options that skip them.
-- `systems/` — one file per supported system; the interface is documented in `index.mjs`.
+- `systems/` — one file per supported system; the interface is documented in `index.mjs`. `warhammer.mjs` holds what the `warhammer-lib` based systems share. A new system also needs an entry in `exports` (package.json), the check in `publish.yml`, a page in `docs/` and a row in the README.
 
 ### `src/framework.mjs` — `FoundryTestFramework`
 Lifecycle: `start()` → `_spawnServer` (child_process `node main.js`) → `_waitForServerReady` (HTTP HEAD poll) → `_launchBrowser` (`chromium.launchPersistentContext` with `--load-extension` + dedicated `chrome-profile/` user data dir; headless needs `channel: "chromium"` to load extensions) → `_navigateAndWait` → `_login` (selects user by display name on the join screen) → `waitForFoundryReady` (polls `game.ready === true`).

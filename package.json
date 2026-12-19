@@ -23,6 +23,7 @@
     ".": "./src/framework.mjs",
     "./headless": "./src/headless/index.mjs",
     "./world": "./src/world/index.mjs",
+    "./impmal": "./src/world/systems/impmal.mjs",
     "./wfrp4e": "./src/world/systems/wfrp4e.mjs",
     "./setup": "./src/setup.mjs"
   },

@@ -1,3 +1,4 @@
+import * as impmal from "./impmal.mjs"
 import * as wfrp4e from "./wfrp4e.mjs"
 
 /**
@@ -6,4 +7,4 @@ import * as wfrp4e from "./wfrp4e.mjs"
  *   initialiseModules(fw, moduleIds)    import the content of premium modules
  * plus the definition helpers used in test configs. Helpers run outside Foundry and must return plain data.
  */
-export const SYSTEMS = { wfrp4e }
+export const SYSTEMS = { impmal, wfrp4e }

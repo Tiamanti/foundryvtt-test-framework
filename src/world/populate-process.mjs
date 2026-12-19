@@ -11,8 +11,10 @@ const TIMEOUT = 300_000
 process.once("message", async ({ config, content }) => {
     // Systems like to ask questions while documents are created, and nobody is here to answer.
     setTimeout(() => {
-        const dialogs = [...document.querySelectorAll("dialog[open], .application.dialog")].map(d => d.textContent.replace(/\s+/g, " ").trim())
-        fail(`timed out after ${TIMEOUT / 1000}s. Open dialogs: ${dialogs.join(" | ") || "none"}`)
+        const windows = [...foundry.applications.instances.values()].filter(a => a.hasFrame).map(a => a.element)
+            .concat(Object.values(ui.windows).map(a => a.element[0]))
+            .map(e => e?.textContent.replace(/\s+/g, " ").trim().slice(0, 200))
+        fail(`timed out after ${TIMEOUT / 1000}s. Open windows: ${windows.join(" | ") || "none"}`)
     }, TIMEOUT)
     try {
         await enableModules(config, content.moduleIds)

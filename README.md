@@ -16,27 +16,27 @@ npm install --save-dev foundryvtt-test-framework vitest
 
 ```js
 import { defineWorld } from "foundryvtt-test-framework/world"
-import { character, npc, fromCompendium } from "foundryvtt-test-framework/wfrp4e"
+import { character, npc } from "foundryvtt-test-framework/wfrp4e"
 
 export default defineWorld(import.meta.url, {
-    foundry: "14.363",
+    foundry: "14.371",
     world: "my-test-world",
-    system: "wfrp4e@9.6.1",
+    system: "wfrp4e@10.2.1",
     modules: [
-        "warhammer-lib@3.3.0",
-        "wfrp4e-core@8.0.0",
+        "warhammer-lib@3.5.2",
+        "wfrp4e-core@8.0.2",
         // Your module, built from source on every run.
         { id: "my-module", path: "../..", build: "npm run release" },
     ],
     users: ["Player"],
-    settings: { "wfrp4e.initiativeRule": "d10InitAgi" },
     actors: [
-        character("Hero", { owner: "Player", characteristics: { ws: 40 }, skills: { Perception: 45 }, items: ["Hand Weapon"] }),
-        npc("Bandit", { move: 3 }),
-        fromCompendium("Boss", "wfrp4e-core.actors", { source: "Goblin" }),
+        character("Hero", { owner: "Player", characteristics: { ws: 40 }, items: ["Hand Weapon"] }),
+        npc("Bandit"),
     ],
 })
 ```
+
+Each supported system has its own helpers for actors. See [Supported systems](#supported-systems).
 
 The build command must write the module to the folder in `$FOUNDRY_MODULE_OUT`. Leave `build` out to copy `path` as it is.
 
@@ -67,13 +67,20 @@ export default async ({ provide }) => {
 
 and connect from the tests with `await new HeadlessFoundry(inject("foundry")).start()`. [wfrp4e-pursuits](https://github.com/Tiamanti/wfrp4e-pursuits) is a complete example, including browser mode.
 
+## Supported systems
+
+| System | Import | Documentation |
+|--------|--------|---------------|
+| Warhammer Fantasy Roleplay 4e (`wfrp4e`) | `foundryvtt-test-framework/wfrp4e` | [docs/wfrp4e.md](docs/wfrp4e.md) |
+| Imperium Maledictum (`impmal`) | `foundryvtt-test-framework/impmal` | [docs/impmal.md](docs/impmal.md) |
+
 ## World definition
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `foundry` | Yes | Foundry version, e.g. `"14.363"` |
+| `foundry` | Yes | Foundry version, e.g. `"14.371"` |
 | `world` | Yes | World id |
-| `system` | Yes | `"id@version"`. Supported systems: `wfrp4e` |
+| `system` | Yes | `"id@version"` of a [supported system](#supported-systems) |
 | `modules` | No | `"id@version"`, or `{ id, path, build }` for a local module. Dependencies must be listed. |
 | `manifests` | No | `{ id: url }` for packages or versions that are not found automatically |
 | `users` | No | Player names. `Gamemaster` always exists. |
@@ -283,7 +290,8 @@ await fw.stop()
 | `foundryvtt-test-framework` | `FoundryTestFramework` class |
 | `foundryvtt-test-framework/headless` | `HeadlessFoundry` class, `startHeadlessServer(config)` async function |
 | `foundryvtt-test-framework/world` | `defineWorld(import.meta.url, spec)`, `prepareWorld(spec)` |
-| `foundryvtt-test-framework/wfrp4e` | `character`, `npc`, `fromCompendium` |
+| `foundryvtt-test-framework/wfrp4e` | [Actor helpers for wfrp4e](docs/wfrp4e.md) |
+| `foundryvtt-test-framework/impmal` | [Actor helpers for impmal](docs/impmal.md) |
 | `foundryvtt-test-framework/setup` | `runSetup(config)` async function |
 
 ## Configuration
