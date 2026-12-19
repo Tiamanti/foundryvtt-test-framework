@@ -1,12 +1,13 @@
 {
   "name": "foundryvtt-test-framework",
-  "version": "2.0.0",
-  "description": "End-to-end test framework for Foundry VTT modules and systems (Playwright-based).",
+  "version": "2.1.0",
+  "description": "End-to-end test framework for Foundry VTT modules and systems (headless on a simulated DOM, or Playwright-based).",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "src/framework.mjs",
   "exports": {
     ".": "./src/framework.mjs",
+    "./headless": "./src/headless/index.mjs",
     "./setup": "./src/setup.mjs"
   },
   "scripts": {
@@ -14,6 +15,9 @@
     "test": "echo \"Import FoundryTestFramework from './src/framework.mjs' in your test runner. Run 'npm run setup' first.\""
   },
   "dependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/user-event": "^14.6.15",
+    "jsdom": "^31.3.0",
     "playwright": "^1.49.0"
   }
 }

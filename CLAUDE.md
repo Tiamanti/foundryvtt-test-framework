@@ -6,8 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A library (not an application) that consuming Foundry VTT modules/systems install as `devDependency`. It boots a real Foundry Node server against an isolated data folder, drives the client via Playwright (`chromium.launchPersistentContext`), and uses a bundled MV3 Chrome extension to force dice results — giving deterministic E2E tests.
 
-Two public entry points:
+Public entry points:
 - `foundryvtt-test-framework` → `FoundryTestFramework` class (`src/framework.mjs`)
+- `foundryvtt-test-framework/headless` → `HeadlessFoundry`, `startHeadlessServer` (`src/headless/`)
 - `foundryvtt-test-framework/setup` → `runSetup(config)` (`src/setup.mjs`)
 
 ## Developer-local only
@@ -24,6 +25,16 @@ There is no `config.mjs` in this repo — only `config.example.mjs`. Consumers w
 - `npm test` — placeholder; this package has no test runner. Consumers wire up their own `node tests/e2e/<file>.mjs` scripts that instantiate `FoundryTestFramework`.
 
 ## Architecture
+
+### `src/page-helper.mjs` — `FoundryPageHelper`
+Test helpers shared by both modes. They only use `page.evaluate`, `page.waitForSelector` and `page.click`, which headless mode implements in-process; anything needing more of Playwright must be overridden in `HeadlessFoundry`.
+
+### `src/headless/`
+- `server.mjs` — spawns the Foundry server on a free port, restores the world from a pristine snapshot, removes the lock a killed server leaves behind.
+- `client.mjs` — logs in over HTTP, reads the script list from the real `/game` page, evaluates those scripts in Node's global scope, then fires `DOMContentLoaded`. Also installs the no-canvas mode and token stand-ins.
+- `dom.mjs` — copies jsdom's window onto `globalThis` and stubs browser APIs jsdom lacks. A Foundry update that fails with "X is not defined" is usually fixed here.
+- `framework.mjs` — `HeadlessFoundry`. `_pause()` is `settle()` instead of a sleep.
+- `player-process.mjs` — child process behind `openAsUser`; helper calls are forwarded over IPC.
 
 ### `src/framework.mjs` — `FoundryTestFramework`
 Lifecycle: `start()` → `_spawnServer` (child_process `node main.js`) → `_waitForServerReady` (HTTP HEAD poll) → `_launchBrowser` (`chromium.launchPersistentContext` with `--load-extension` + dedicated `chrome-profile/` user data dir; extensions require headed mode or `headless: "new"`) → `_navigateAndWait` → `_login` (selects user by display name on the join screen) → `waitForFoundryReady` (polls `game.ready === true`).

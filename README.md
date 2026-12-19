@@ -4,6 +4,56 @@ End-to-end test framework for Foundry VTT modules and systems. Runs a live Found
 
 > **Developer-local only.** Tests require a local Foundry installation and cannot run in CI.
 
+## Two modes, one API
+
+| | Headless (`foundryvtt-test-framework/headless`) | Browser (`foundryvtt-test-framework`) |
+|---|---|---|
+| Runs | Foundry's real client inside Node, on a simulated DOM (jsdom) | Foundry in Chromium, driven by Playwright |
+| Server | Real Foundry server, free port, world restored every run | Real Foundry server on `foundryServerPort` |
+| Use for | Documents, rolls, chat cards, dialogs, sheets, permissions, sockets | Canvas, layout, CSS, drag and drop |
+
+Both expose the same `fw` helpers, so a test can run in either mode. Prefer headless: it is several times faster.
+
+## Headless mode
+
+Uses the same `config.mjs` and setup script as browser mode (described below).
+
+```js
+import { HeadlessFoundry, startHeadlessServer } from "foundryvtt-test-framework/headless"
+import config from "./config.mjs"
+
+const server = await startHeadlessServer(config)
+const fw = await new HeadlessFoundry({ ...config, baseUrl: server.baseUrl }).start()
+
+// Tests share a process with Foundry, so its globals are available directly.
+const actor = game.actors.getName("Hero")
+await actor.sheet.render({ force: true })
+await fw.settle()
+await fw.user.click(actor.sheet.element.querySelector('[data-action="rollTest"]'))
+
+await fw.stop()
+await server.stop()
+```
+
+Additions to the shared API:
+
+| Member | Description |
+|--------|-------------|
+| `user` | A [`@testing-library/user-event`](https://testing-library.com/docs/user-event/intro) session for realistic clicks and typing. |
+| `settle()` | Waits until no server request is in flight and the DOM stops changing. Use instead of sleeping. |
+| `openAsUser(name)` | Logs in a second user in a separate process. Functions passed to its helpers run there, so they cannot use variables from your test. |
+| `screenshot(filename)` | Saves the page HTML, as there is nothing to photograph. |
+
+Good to know:
+
+- **One client per process.** Foundry is a singleton and takes over the global scope. With Vitest, use `pool: "forks"`, `singleFork: true`, `isolate: false`, and list this package in `server.deps.external`.
+- **No canvas.** Foundry runs in its own `noCanvas` mode. `canvas.tokens` offers stand-ins that support control and targeting only.
+- **No layout.** A click succeeds even if the element is covered or off screen.
+- **Worlds are restored** from `<testDataPath>/pristine-worlds`, taken on the first run. Running setup refreshes it.
+- **Logs** go to `<testDataPath>/Logs/headless-*.log`. Deprecation warnings appear only there.
+
+The rest of this document describes browser mode.
+
 ## How it works
 
 1. Spawns the Foundry Node.js server against an isolated test data folder
@@ -12,7 +62,7 @@ End-to-end test framework for Foundry VTT modules and systems. Runs a live Found
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 24.15+ (required by Foundry 14 and jsdom)
 - A Foundry VTT license key
 - An existing Foundry data folder (to copy modules/worlds from)
 - The `FoundryVTT-Node/` folder unpacked in this package directory (not tracked in git)
@@ -131,6 +181,7 @@ await fw.stop()
 | Import path | Exports |
 |-------------|---------|
 | `foundryvtt-test-framework` | `FoundryTestFramework` class |
+| `foundryvtt-test-framework/headless` | `HeadlessFoundry` class, `startHeadlessServer(config)` async function |
 | `foundryvtt-test-framework/setup` | `runSetup(config)` async function |
 
 ## Configuration

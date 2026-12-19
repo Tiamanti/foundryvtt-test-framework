@@ -84,6 +84,8 @@ async function createTestDataFolder(config) {
         await mkdir(join(config.testDataPath, "Data", "worlds"), { recursive: true })
         if (await pathExists(dest)) await rm(dest, { recursive: true })
         await cp(src, dest, { recursive: true })
+        // The headless server restores worlds from this snapshot; drop it so the fresh copy becomes the new one.
+        await rm(join(config.testDataPath, "pristine-worlds", id), { recursive: true, force: true })
         console.log(`  Copied world: ${id}`)
     }
 }
