@@ -35,7 +35,7 @@ export async function startHeadlessServer(config) {
     const log = createWriteStream(logPath)
 
     const proc = spawn("node", [
-        "main.js", `--dataPath=${testDataPath}`, `--port=${port}`, `--world=${world}`, "--noupnp",
+        "main.js", `--dataPath=${testDataPath}`, `--port=${port}`, `--world=${world}`, "--noupnp", "--noipdiscovery",
     ], { cwd: foundryNodePath, stdio: ["ignore", "pipe", "pipe"] })
     proc.stdout.pipe(log, { end: false })
     proc.stderr.pipe(log, { end: false })

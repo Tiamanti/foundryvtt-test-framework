@@ -76,8 +76,18 @@ export async function bootClient({ baseUrl, userName, foundryNodePath, testDataP
         connect: options => {
             socket = io(baseUrl, { ...options, extraHeaders: { Cookie: cookie, Origin: baseUrl } })
             const emit = socket.emit
+            const deadline = Date.now() + readyTimeout
             socket.emit = function (event, ...args) {
                 const ack = args.at(-1)
+                if (event === "world") {
+                    // Right after startup the server is still looking up its public address, and until
+                    // then it answers with an empty world. Foundry would crash on that, so ask again.
+                    const request = () => emit.call(this, "world", data => {
+                        if (data.userId || Date.now() > deadline) ack(data)
+                        else setTimeout(request, 100)
+                    })
+                    return request()
+                }
                 if (typeof ack === "function") {
                     pending++
                     args[args.length - 1] = (...response) => { pending--; return ack(...response) }

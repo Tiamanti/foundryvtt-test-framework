@@ -137,6 +137,16 @@ function polyfill(window) {
     htmlElement.showPopover ??= noop
     htmlElement.hidePopover ??= noop
     htmlElement.togglePopover ??= noop
+    const dialog = window.HTMLDialogElement.prototype
+    dialog.show ??= function () { this.open = true }
+    dialog.showModal ??= dialog.show
+    dialog.close ??= function (returnValue) {
+        if (!this.open) return
+        this.open = false
+        if (returnValue !== undefined) this.returnValue = returnValue
+        this.dispatchEvent(new window.Event("close"))
+    }
+
     if (!("innerText" in htmlElement)) {
         Object.defineProperty(htmlElement, "innerText", {
             configurable: true,
