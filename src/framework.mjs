@@ -118,10 +118,10 @@ export class FoundryTestFramework extends FoundryPageHelper {
 
         await page.goto(`http://localhost:${port}`, { waitUntil: "networkidle" })
 
-        const hasLoginForm = await page.locator('select[name="userid"]').count().then(c => c > 0, () => false)
+        const hasLoginForm = await page.locator('select[name="userid" i]').count().then(c => c > 0, () => false)
         if (hasLoginForm) {
             const found = await page.evaluate((name) => {
-                const sel = document.querySelector('select[name="userid"]')
+                const sel = document.querySelector('select[name="userid" i]')
                 if (!sel) return false
                 const opt = Array.from(sel.options).find(o => o.text === name)
                 if (!opt) return false
@@ -278,7 +278,7 @@ export class FoundryTestFramework extends FoundryPageHelper {
     async _login() {
         const loginUser = this.config.loginUser ?? "Gamemaster"
 
-        const hasLoginForm = await this.page.locator('select[name="userid"]').count()
+        const hasLoginForm = await this.page.locator('select[name="userid" i]').count()
             .then(c => c > 0, () => false)
         if (!hasLoginForm) {
             console.log("[foundryvtt-test-framework] No login form — assuming session already active.")
@@ -288,7 +288,7 @@ export class FoundryTestFramework extends FoundryPageHelper {
         console.log(`[foundryvtt-test-framework] Logging in as "${loginUser}"...`)
 
         const found = await this.page.evaluate((userName) => {
-            const sel = document.querySelector('select[name="userid"]')
+            const sel = document.querySelector('select[name="userid" i]')
             const opt = Array.from(sel.options).find(o => o.text === userName)
             if (!opt) return false
             sel.value = opt.value

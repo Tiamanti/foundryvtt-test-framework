@@ -159,8 +159,9 @@ async function login(io, baseUrl, userName) {
 
     const response = await fetch(`${baseUrl}/join`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Cookie: cookie },
-        body: JSON.stringify({ action: "join", userid: user._id, password: "" }),
+        headers: { "Content-Type": "application/json", Cookie: cookie, Origin: baseUrl },
+        // Foundry renamed "userid" to "userId" between 14.363 and 14.371.
+        body: JSON.stringify({ action: "join", userid: user._id, userId: user._id, password: "" }),
     })
     if (!response.ok) throw new Error(`Could not log in as "${userName}": ${await response.text()}`)
     return sessionCookie(response) ?? cookie
@@ -191,13 +192,17 @@ function runScript(file) {
     vm.runInThisContext(readFileSync(file, "utf8"), { filename: file })
 }
 
-/** Resolve relative URLs against the server and send the session cookie, as a browser would. */
+/** Resolve relative URLs against the server, and send the session cookie and origin as a browser would. */
 function installFetch(baseUrl, cookie, NativeAbortController) {
     const nativeFetch = globalThis.fetch
     globalThis.fetch = (input, { signal, ...init } = {}) => {
         const url = new URL(input?.url ?? input, `${baseUrl}/`)
         const headers = new Headers(init.headers)
-        if (url.origin === new URL(baseUrl).origin) headers.set("Cookie", cookie)
+        if (url.origin === new URL(baseUrl).origin) {
+            headers.set("Cookie", cookie)
+            // The server rejects posts from other origins, and Node does not say where a request comes from.
+            headers.set("Origin", url.origin)
+        }
         if (signal) {
             // Foundry passes jsdom's AbortSignal, which Node's fetch rejects.
             const controller = new NativeAbortController()
