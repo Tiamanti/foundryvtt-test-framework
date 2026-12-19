@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
-import { fileURLToPath } from "node:url"
 import { request } from "node:http"
+import { resolve } from "node:path"
 import { chromium } from "playwright"
 import { waitForCondition } from "./helpers.mjs"
 import { FoundryPageHelper } from "./page-helper.mjs"
@@ -96,9 +96,10 @@ export class FoundryTestFramework extends FoundryPageHelper {
         if (diceOverrideExtensionPath) {
             // Extensions require a persistent context; use a dedicated player profile so
             // the cookie jar stays isolated from the primary GM session.
-            const playerProfilePath = fileURLToPath(new URL("../chrome-profile-player", import.meta.url))
+            const playerProfilePath = resolve(this.config.testDataPath, "chrome-profile-player")
             context = await chromium.launchPersistentContext(playerProfilePath, {
-                headless: headless === true ? "new" : false,
+                channel: "chromium",
+                headless: headless === true,
                 viewport: null,
                 args: [
                     `--disable-extensions-except=${diceOverrideExtensionPath}`,
@@ -245,14 +246,13 @@ export class FoundryTestFramework extends FoundryPageHelper {
 
     async _launchBrowser() {
         const { diceOverrideExtensionPath, headless } = this.config
-        const chromeProfilePath = fileURLToPath(new URL("../chrome-profile", import.meta.url))
+        const chromeProfilePath = resolve(this.config.testDataPath, "chrome-profile")
 
         console.log("[foundryvtt-test-framework] Launching browser...")
         this.context = await chromium.launchPersistentContext(chromeProfilePath, {
-            // Chromium extensions only load in headed mode under a persistent context.
-            // If the caller asks for headless, Playwright supports the new `--headless=new`
-            // channel which does load extensions; expose it via headless: "new".
-            headless: headless === true ? "new" : false,
+            // Extensions need a persistent context, and headless only loads them in the full Chromium channel.
+            channel: "chromium",
+            headless: headless === true,
             viewport: null,
             args: [
                 `--disable-extensions-except=${diceOverrideExtensionPath}`,

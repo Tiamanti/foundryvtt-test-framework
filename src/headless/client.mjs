@@ -116,6 +116,33 @@ export async function bootClient({ baseUrl, userName, foundryNodePath, testDataP
     return { pending: () => pending, disconnect: () => socket.disconnect() }
 }
 
+/**
+ * Turn on modules of a running world. Done without booting the client, because a system
+ * may not even load while a module it depends on is off.
+ */
+export async function enableModules({ baseUrl, loginUser, foundryNodePath }, moduleIds) {
+    const { io } = createRequire(join(foundryNodePath, "package.json"))("socket.io-client")
+    const cookie = await login(io, baseUrl, loginUser)
+    const socket = io(baseUrl, { transports: ["websocket"], extraHeaders: { Cookie: cookie, Origin: baseUrl } })
+    try {
+        await new Promise((resolve, reject) => {
+            socket.once("connect_error", reject)
+            socket.once("session", resolve)
+        })
+        const request = (event, ...args) => new Promise(resolve => socket.emit(event, ...args, resolve))
+        const { settings } = await request("world")
+        const key = "core.moduleConfiguration"
+        const value = JSON.stringify(Object.fromEntries(moduleIds.map(id => [id, true])))
+        const existing = settings.find(s => s.key === key)
+        const { error } = await request("modifyDocument", existing
+            ? { type: "Setting", action: "update", operation: { updates: [{ _id: existing._id, value }] } }
+            : { type: "Setting", action: "create", operation: { data: [{ key, value }] } })
+        if (error) throw new Error(`Could not enable modules: ${error.message}`)
+    } finally {
+        socket.disconnect()
+    }
+}
+
 async function login(io, baseUrl, userName) {
     const joinPage = await fetch(`${baseUrl}/join`)
     let cookie = sessionCookie(joinPage)
@@ -184,6 +211,8 @@ function installFetch(baseUrl, cookie, NativeAbortController) {
 
 function disableCanvas() {
     localStorage.setItem("core.noCanvas", "true")
+    // Any step but "not started" keeps the tour of an empty world, which needs a canvas, from opening.
+    localStorage.setItem("core.tourProgress", JSON.stringify({ core: { welcome: 0 } }))
     foundry.Game.prototype.initializeCanvas = async function () {
         this.canvas.initialize()
         // Drawing the canvas normally outlasts rendering the UI, so "ready" hooks may rely on the UI existing.

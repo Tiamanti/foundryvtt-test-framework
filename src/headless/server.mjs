@@ -18,15 +18,17 @@ const exists = p => access(p).then(() => true, () => false)
  * so state saved by one run cannot leak into the next.
  *
  * @param {object} config - the same config object used by FoundryTestFramework
+ * @param {object} [options]
+ * @param {boolean} [options.restoreWorld=true]
  * @returns {Promise<{ baseUrl: string, stop: () => Promise<void> }>}
  */
-export async function startHeadlessServer(config) {
+export async function startHeadlessServer(config, { restoreWorld = true } = {}) {
     const { foundryNodePath, testDataPath, world, serverReadyTimeout = 30000 } = config
     if (!world) throw new Error("startHeadlessServer: config.world is required")
 
     const lockPath = join(testDataPath, "Config", "options.json.lock")
     await waitForLockRelease(lockPath, testDataPath)
-    await restoreWorld(testDataPath, world)
+    if (restoreWorld) await restorePristineWorld(testDataPath, world)
 
     const port = await findFreePort()
     const baseUrl = `http://localhost:${port}`
@@ -78,7 +80,7 @@ async function waitForLockRelease(lockPath, testDataPath) {
     throw new Error(`Another Foundry server is using ${testDataPath}. Stop it before running headless tests.`)
 }
 
-async function restoreWorld(testDataPath, world) {
+async function restorePristineWorld(testDataPath, world) {
     const live = join(testDataPath, "Data", "worlds", world)
     const pristine = join(testDataPath, "pristine-worlds", world)
     if (!(await exists(pristine))) {

@@ -1,8 +1,101 @@
 # foundryvtt-test-framework
 
-End-to-end test framework for Foundry VTT modules and systems. Runs a live Foundry instance, controls it via Playwright (`chromium.launchPersistentContext`), and uses a bundled Chrome extension to force dice rolls to specific values for fully reproducible tests.
+End-to-end test framework for Foundry VTT modules and systems. Describe the world your tests need; the framework downloads Foundry, the system and the modules, builds the world, and runs your tests against the real server and client. Dice rolls can be forced, so tests are reproducible.
 
-> **Developer-local only.** Tests require a local Foundry installation and cannot run in CI.
+All you need is Node.js 24.15+, a Foundry licence key, and either a local copy of Foundry or its API key.
+
+> Not affiliated with Foundry Gaming LLC. The installer uses the same web service as Foundry's own updater, which is not a documented API and may change.
+
+## Quick start
+
+```sh
+npm install --save-dev foundryvtt-test-framework vitest
+```
+
+**1. Describe the world**, e.g. in `tests/e2e/test-config.mjs`:
+
+```js
+import { defineWorld } from "foundryvtt-test-framework/world"
+import { character, npc, fromCompendium } from "foundryvtt-test-framework/wfrp4e"
+
+export default defineWorld(import.meta.url, {
+    foundry: "14.363",
+    world: "my-test-world",
+    system: "wfrp4e@9.6.1",
+    modules: [
+        "warhammer-lib@3.3.0",
+        "wfrp4e-core@8.0.0",
+        // Your module, built from source on every run.
+        { id: "my-module", path: "../..", build: "npm run release" },
+    ],
+    users: ["Player"],
+    settings: { "wfrp4e.initiativeRule": "d10InitAgi" },
+    actors: [
+        character("Hero", { owner: "Player", characteristics: { ws: 40 }, skills: { Perception: 45 }, items: ["Hand Weapon"] }),
+        npc("Bandit", { move: 3 }),
+        fromCompendium("Boss", "wfrp4e-core.actors", { source: "Goblin" }),
+    ],
+})
+```
+
+The build command must write the module to the folder in `$FOUNDRY_MODULE_OUT`. Leave `build` out to copy `path` as it is.
+
+**2. Provide the licence** through environment variables or an `.env` file in your project. Add `.env` and `.foundry-test/` to `.gitignore`.
+
+```sh
+FOUNDRY_LICENSE_KEY=XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
+FOUNDRY_ACCEPT_EULA=yes   # accepts https://foundryvtt.com/article/license/
+FOUNDRY_NODE_PATH=C:/Program Files/Foundry Virtual Tabletop/resources/app
+```
+
+Downloads need the API key of Foundry's own updater, which this package does not include. It is read from the copy of Foundry at `FOUNDRY_NODE_PATH`, whatever its version. Where there is none, as on GitHub, set `FOUNDRY_API_KEY` to the value of `LICENSE_API_KEY` in Foundry's `dist/core/license.mjs`.
+
+**3. Start it** from Vitest's `globalSetup`:
+
+```js
+import { startHeadlessServer } from "foundryvtt-test-framework/headless"
+import { prepareWorld } from "foundryvtt-test-framework/world"
+import world from "./test-config.mjs"
+
+export default async ({ provide }) => {
+    const config = await prepareWorld(world)
+    const server = await startHeadlessServer(config)
+    provide("foundry", { ...config, baseUrl: server.baseUrl })
+    return server.stop
+}
+```
+
+and connect from the tests with `await new HeadlessFoundry(inject("foundry")).start()`. [wfrp4e-pursuits](https://github.com/Tiamanti/wfrp4e-pursuits) is a complete example, including browser mode.
+
+## World definition
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `foundry` | Yes | Foundry version, e.g. `"14.363"` |
+| `world` | Yes | World id |
+| `system` | Yes | `"id@version"`. Supported systems: `wfrp4e` |
+| `modules` | No | `"id@version"`, or `{ id, path, build }` for a local module. Dependencies must be listed. |
+| `manifests` | No | `{ id: url }` for packages or versions that are not found automatically |
+| `users` | No | Player names. `Gamemaster` always exists. |
+| `actors` | No | Made with the system's helpers. Each gets a linked token on the active scene. |
+| `settings` | No | World settings by full key |
+| `initialiseModules` | No | Import the content of premium modules (default `true`) |
+| `projectDir` | No | Holds `.env` and `.foundry-test/` (default: working directory) |
+
+- **Versions are pinned.** When newer ones exist, a notice is printed at the start of the run.
+- **Premium modules** are downloaded with your licence, so its account must own them.
+- **The world is built once** and restored before every run. It is rebuilt when the definition changes.
+- **Downloads are cached** in `~/.cache/foundryvtt-test-framework`.
+
+| Environment variable | Description |
+|----------------------|-------------|
+| `FOUNDRY_LICENSE_KEY` | Licence key |
+| `FOUNDRY_ACCEPT_EULA` | `yes` to accept the Foundry licence agreement |
+| `FOUNDRY_NODE_PATH` | Local copy of Foundry: the folder with `main.js`. Provides the API key, and is used instead of a download if its version matches. |
+| `FOUNDRY_API_KEY` | API key for downloads, if there is no local copy |
+| `FOUNDRY_TEST_CACHE` | Another folder for downloads |
+
+**Keep Foundry and paid content private.** Never commit or upload the cache or `.foundry-test/`; that includes GitHub Actions caches and artifacts of public repositories. A licence also covers one running instance at a time, so close your own Foundry while tests run.
 
 ## Two modes, one API
 
@@ -16,12 +109,14 @@ Both expose the same `fw` helpers, so a test can run in either mode. Prefer head
 
 ## Headless mode
 
-Uses the same `config.mjs` and setup script as browser mode (described below).
+`config` is what `prepareWorld` returns.
 
 ```js
 import { HeadlessFoundry, startHeadlessServer } from "foundryvtt-test-framework/headless"
-import config from "./config.mjs"
+import { prepareWorld } from "foundryvtt-test-framework/world"
+import world from "./test-config.mjs"
 
+const config = await prepareWorld(world)
 const server = await startHeadlessServer(config)
 const fw = await new HeadlessFoundry({ ...config, baseUrl: server.baseUrl }).start()
 
@@ -41,6 +136,7 @@ Additions to the shared API:
 |--------|-------------|
 | `user` | A [`@testing-library/user-event`](https://testing-library.com/docs/user-event/intro) session for realistic clicks and typing. |
 | `settle()` | Waits until no server request is in flight and the DOM stops changing. Use instead of sleeping. |
+| `waitForElement(selector)` | Waits for an element and returns it. |
 | `openAsUser(name)` | Logs in a second user in a separate process. Functions passed to its helpers run there, so they cannot use variables from your test. |
 | `screenshot(filename)` | Saves the page HTML, as there is nothing to photograph. |
 
@@ -52,7 +148,11 @@ Good to know:
 - **Worlds are restored** from `<testDataPath>/pristine-worlds`, taken on the first run. Running setup refreshes it.
 - **Logs** go to `<testDataPath>/Logs/headless-*.log`. Deprecation warnings appear only there.
 
-The rest of this document describes browser mode.
+## Browser mode
+
+Works with a prepared world too: start the server with `startHeadlessServer`, then pass `{ ...config, foundryServerPort, serverAlreadyRunning: true }` to `FoundryTestFramework`. It needs Chromium: `npx playwright install chromium`.
+
+The rest of this document describes browser mode with a hand-made world, copied from an existing Foundry data folder.
 
 ## How it works
 
@@ -65,11 +165,11 @@ The rest of this document describes browser mode.
 - Node.js 24.15+ (required by Foundry 14 and jsdom)
 - A Foundry VTT license key
 - An existing Foundry data folder (to copy modules/worlds from)
-- The `FoundryVTT-Node/` folder unpacked in this package directory (not tracked in git)
+- Foundry's Node.js build, unpacked anywhere
 
 To start the Foundry server manually:
 ```sh
-node FoundryVTT-Node/main.js --dataPath=<path>
+node <foundryNodePath>/main.js --dataPath=<path>
 ```
 
 ## Usage as a library
@@ -182,6 +282,8 @@ await fw.stop()
 |-------------|---------|
 | `foundryvtt-test-framework` | `FoundryTestFramework` class |
 | `foundryvtt-test-framework/headless` | `HeadlessFoundry` class, `startHeadlessServer(config)` async function |
+| `foundryvtt-test-framework/world` | `defineWorld(import.meta.url, spec)`, `prepareWorld(spec)` |
+| `foundryvtt-test-framework/wfrp4e` | `character`, `npc`, `fromCompendium` |
 | `foundryvtt-test-framework/setup` | `runSetup(config)` async function |
 
 ## Configuration
@@ -198,13 +300,18 @@ await fw.stop()
 | `foundryServerPort` | No | `30000` | Port the Foundry server listens on |
 | `world` | No | — | World ID to auto-load on startup (`--world=` flag passed to Foundry) |
 | `loginUser` | No | `"Gamemaster"` | Display name of the Foundry user to log in as on the join screen |
-| `headless` | No | `false` | Run Chrome headless. Playwright requires `headless: "new"` for extension support; passing `true` is mapped to that. |
+| `headless` | No | `false` | Run Chromium without a window. |
 | `serverReadyTimeout` | No | `30000` | Ms to wait for the HTTP server to respond |
 | `foundryReadyTimeout` | No | `60000` | Ms to wait for `game.ready` after page load |
 
 ## Dice override extension
 
 The `dice-override/` directory is a Manifest V3 Chrome extension that patches `Roll.prototype._evaluateASTAsync` before Foundry processes results. It exposes `window.__diceOverrideQueue` — a plain array that `queueDiceOverride()` pushes entries onto via `page.evaluate()`. The extension only activates on `http://localhost/*`.
+
+## Releasing
+
+1. Run `npm version <patch|minor|major>` and push the commit with its tag.
+2. The `Publish to npm` workflow publishes it through npm trusted publishing.
 
 ## License
 

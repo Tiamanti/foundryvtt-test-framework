@@ -9,15 +9,13 @@ A library (not an application) that consuming Foundry VTT modules/systems instal
 Public entry points:
 - `foundryvtt-test-framework` → `FoundryTestFramework` class (`src/framework.mjs`)
 - `foundryvtt-test-framework/headless` → `HeadlessFoundry`, `startHeadlessServer` (`src/headless/`)
+- `foundryvtt-test-framework/world` → `defineWorld`, `prepareWorld` (`src/world/`)
+- `foundryvtt-test-framework/wfrp4e` → actor helpers for world definitions
 - `foundryvtt-test-framework/setup` → `runSetup(config)` (`src/setup.mjs`)
 
-## Developer-local only
+## Never publish Foundry
 
-Tests cannot run in CI. They require:
-- A local Foundry VTT license + an existing Foundry data folder (assets are copied from there into the isolated test folder).
-- **`FoundryVTT-Node/` unpacked at the repo root.** It is gitignored and `runSetup` will fail if missing. The framework spawns it with `node FoundryVTT-Node/main.js --dataPath=<testDataPath>`.
-
-There is no `config.mjs` in this repo — only `config.example.mjs`. Consumers write their own config; the `npm run setup` script in this repo is mostly a fallback for local smoke tests.
+This repo and the npm package are public. Foundry itself, premium module content and licence files must never be committed, packed (`files` in package.json is a whitelist) or put in CI caches or artifacts. Never log the licence key. Foundry's API key must not be hardcoded either; `foundry-api.mjs` gets it from the environment or a local Foundry.
 
 ## Commands
 
@@ -36,8 +34,16 @@ Test helpers shared by both modes. They only use `page.evaluate`, `page.waitForS
 - `framework.mjs` — `HeadlessFoundry`. `_pause()` is `settle()` instead of a sleep.
 - `player-process.mjs` — child process behind `openAsUser`; helper calls are forwarded over IPC.
 
+### `src/world/`
+- `define.mjs` — validates a world definition. Runs outside Foundry.
+- `foundry-api.mjs` — Foundry's undocumented web service: licence signing, downloads, package lookup.
+- `install.mjs` — cached, version-checked downloads and local module builds.
+- `prepare.mjs` — orchestrates everything; rebuilds the world when the hash of its definition changes. Bump `BUILDER_VERSION` when a builder change must invalidate existing worlds.
+- `populate-process.mjs` — child process that fills the empty world through the headless client. Dialogs opened by a system have nobody to answer them, so pass the options that skip them.
+- `systems/` — one file per supported system; the interface is documented in `index.mjs`.
+
 ### `src/framework.mjs` — `FoundryTestFramework`
-Lifecycle: `start()` → `_spawnServer` (child_process `node main.js`) → `_waitForServerReady` (HTTP HEAD poll) → `_launchBrowser` (`chromium.launchPersistentContext` with `--load-extension` + dedicated `chrome-profile/` user data dir; extensions require headed mode or `headless: "new"`) → `_navigateAndWait` → `_login` (selects user by display name on the join screen) → `waitForFoundryReady` (polls `game.ready === true`).
+Lifecycle: `start()` → `_spawnServer` (child_process `node main.js`) → `_waitForServerReady` (HTTP HEAD poll) → `_launchBrowser` (`chromium.launchPersistentContext` with `--load-extension` + dedicated `chrome-profile/` user data dir; headless needs `channel: "chromium"` to load extensions) → `_navigateAndWait` → `_login` (selects user by display name on the join screen) → `waitForFoundryReady` (polls `game.ready === true`).
 
 **Playwright vs Puppeteer arg passing.** `page.evaluate` in Playwright accepts only one argument, where Puppeteer was variadic. `helpers.mjs:buildEvaluator` papers over this: 0/1 arg calls go through as-is; 2+ arg calls are wrapped — fn is stringified and re-evaluated in the page so the args array can be spread back into the original signature. `executeInFoundry`, `waitFor`, and `waitForCondition` all flow through that helper, so test helpers can keep writing `fw.waitFor((a, b) => ..., timeout, a, b)`.
 

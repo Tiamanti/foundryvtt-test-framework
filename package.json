@@ -2,13 +2,36 @@
   "name": "foundryvtt-test-framework",
   "version": "2.1.0",
   "description": "End-to-end test framework for Foundry VTT modules and systems (headless on a simulated DOM, or Playwright-based).",
+  "keywords": [
+    "foundryvtt",
+    "foundry-vtt",
+    "testing",
+    "e2e",
+    "headless",
+    "playwright",
+    "vitest"
+  ],
   "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tiamanti/foundryvtt-test-framework.git"
+  },
+  "homepage": "https://github.com/Tiamanti/foundryvtt-test-framework#readme",
   "type": "module",
   "main": "src/framework.mjs",
   "exports": {
     ".": "./src/framework.mjs",
     "./headless": "./src/headless/index.mjs",
+    "./world": "./src/world/index.mjs",
+    "./wfrp4e": "./src/world/systems/wfrp4e.mjs",
     "./setup": "./src/setup.mjs"
+  },
+  "files": [
+    "src",
+    "dice-override"
+  ],
+  "engines": {
+    "node": ">=24.15"
   },
   "scripts": {
     "setup": "node src/setup.mjs",
@@ -17,6 +40,7 @@
   "dependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/user-event": "^14.6.15",
+    "adm-zip": "^0.6.1",
     "jsdom": "^31.3.0",
     "playwright": "^1.49.0"
   }

@@ -79,6 +79,11 @@ export class HeadlessFoundry extends FoundryPageHelper {
         }
     }
 
+    /** Wait for an element to appear and return it. Only usable in the process running Foundry. */
+    async waitForElement(selector) {
+        return this.page.waitForSelector(selector)
+    }
+
     async openChat() {
         ui.sidebar.expand()
         ui.sidebar.changeTab("chat", "primary")
